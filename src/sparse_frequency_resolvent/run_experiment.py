@@ -15,11 +15,15 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.linalg import svds
 
-from benchmark_models import make_sparse_dag_system
-from block_krylov import FrequencySharedBlockArnoldi
 import mpmath as mp
-from high_precision_reference import high_precision_gain
-from resolvent_sparse import SolverConfig, SparseResolventTransfer, run_triplet_sweep
+from sparse_frequency_resolvent.benchmark_models import make_sparse_dag_system
+from sparse_frequency_resolvent.block_krylov import FrequencySharedBlockArnoldi
+from sparse_frequency_resolvent.high_precision_reference import high_precision_gain
+from sparse_frequency_resolvent.resolvent_sparse import (
+    SolverConfig,
+    SparseResolventTransfer,
+    run_triplet_sweep,
+)
 
 
 def _summary(records):
@@ -443,7 +447,11 @@ def run_high_precision_reference(args, output_dir: Path):
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=Path(__file__).resolve().parent / "results")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path(__file__).resolve().parents[2] / "data" / "results" / "default",
+    )
     parser.add_argument("--n", type=int, default=1200)
     parser.add_argument("--channels", type=int, default=8)
     parser.add_argument("--nfreq", type=int, default=9)

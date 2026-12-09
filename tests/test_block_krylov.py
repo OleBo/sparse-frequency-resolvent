@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import scipy.sparse as sp
 
-from block_krylov import FrequencySharedBlockArnoldi
+from sparse_frequency_resolvent.block_krylov import FrequencySharedBlockArnoldi
 
 
 def test_full_block_krylov_space_reproduces_transfer():

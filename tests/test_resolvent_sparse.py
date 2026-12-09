@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 from scipy.sparse import csr_matrix
 
-from resolvent_sparse import SolverConfig, SparseResolventTransfer
+from sparse_frequency_resolvent.resolvent_sparse import SolverConfig, SparseResolventTransfer
 
 
 def test_adjoint_identity():
