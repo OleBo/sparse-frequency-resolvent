@@ -1,13 +1,15 @@
-"""Sparse frequency-dependent resolvent solver."""
+"""Goal-oriented adaptive sparse frequency-dependent resolvent tools."""
 
-from .resolvent_sparse import (
-    SolverConfig,
-    SparseResolventTransfer,
-    run_triplet_sweep,
+from .adaptive_resolvent import (
+    OnlineAdaptiveResolvent,
+    ShiftedSystemSolver,
+    gershgorin_resolvent_lower_bound,
+    relative_gain_error_bound,
 )
 
 __all__ = [
-    "SolverConfig",
-    "SparseResolventTransfer",
-    "run_triplet_sweep",
+    "OnlineAdaptiveResolvent",
+    "ShiftedSystemSolver",
+    "gershgorin_resolvent_lower_bound",
+    "relative_gain_error_bound",
 ]

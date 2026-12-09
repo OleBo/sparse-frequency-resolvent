@@ -1,4 +1,4 @@
-"""Reproducible sparse non-normal benchmark models."""
+"""Deterministic sparse benchmark systems for resolvent experiments."""
 
 from __future__ import annotations
 
@@ -6,67 +6,40 @@ import numpy as np
 import scipy.sparse as sp
 
 
-def make_sparse_dag_system(
-    n: int = 420,
-    n_inputs: int = 8,
-    n_outputs: int = 8,
-    degree: int = 5,
-    coupling: float = 0.92,
-    seed: int = 20261209,
-):
-    """Create a stable, sparse, strongly non-normal directed system.
+def make_dissipative_nonnormal_chain(
+    n: int = 180,
+    channels: int = 3,
+    damping: float = 4.0,
+    coupling: float = 3.0,
+    separation: int = 30,
+) -> tuple[sp.csr_matrix, np.ndarray, np.ndarray, np.ndarray]:
+    """Upper-bidiagonal non-normal chain with a positive Hermitian-part bound.
 
-    A = -I + U, where U is strictly upper triangular and sparse.  Thus every
-    eigenvalue of A is exactly -1, while U can create substantial non-normal
-    amplification.  Each source column connects to a handful of earlier
-    states with total incoming-to-earlier weight near ``coupling``.
+    A = -d I + k S, where S has ones on its first superdiagonal. For z=i*w,
+    Herm(zI-A) = dI - (k/2)(S+S*) and its Gershgorin lower bound is d-k.
+    Thus d>k gives sigma_min(zI-A) >= d-k for every real frequency.
 
-    The matrix is intentionally synthetic: it provides a reproducible
-    algorithm benchmark with a known spectrum, not a calibrated physical
-    model.  Inputs and outputs are sparse, spatially separated channel maps.
+    Inputs and outputs are point actuators/sensors at separated locations.
+    This is a controlled synthetic benchmark, not a calibrated physical model.
     """
-    if n < max(n_inputs, n_outputs) + 4:
-        raise ValueError("n is too small for the requested channels")
-    if degree < 1 or coupling <= 0:
-        raise ValueError("degree and coupling must be positive")
+    if n < max(12, 4 * channels) or channels < 1:
+        raise ValueError("n must be >= max(12, 4*channels) and channels positive")
+    if damping <= coupling or coupling <= 0:
+        raise ValueError("require damping > coupling > 0 for the stated bound")
 
-    rng = np.random.default_rng(seed)
-    rows: list[int] = []
-    cols: list[int] = []
-    data: list[float] = []
-    for j in range(1, n):
-        lo = max(0, j - 3 * degree)
-        candidates = np.arange(lo, j)
-        k = min(degree, candidates.size)
-        chosen = rng.choice(candidates, size=k, replace=False)
-        weights = rng.uniform(0.65, 1.35, size=k)
-        weights = coupling * weights / np.mean(weights) / k
-        rows.extend(chosen.tolist())
-        cols.extend([j] * k)
-        data.extend(weights.tolist())
+    A = (-damping * sp.eye(n, format="csr", dtype=np.float64)
+         + coupling * sp.diags(np.ones(n - 1), offsets=1, shape=(n, n), format="csr"))
 
-    U = sp.coo_matrix((data, (rows, cols)), shape=(n, n), dtype=np.float64).tocsr()
-    A = (-sp.eye(n, format="csr", dtype=np.float64) + U).tocsr()
-
-    # Input and output channels are sparse and distributed across the DAG.
-    # Their supports differ, so the transfer map probes directed propagation
-    # as well as local/direct transmission; H(z) is not merely diagonal.
-    B = np.zeros((n, n_inputs), dtype=np.float64)
-    C = np.zeros((n_outputs, n), dtype=np.float64)
-    for j in range(n_inputs):
-        start = max(0, n - 1 - int((j + 0.5) * n / n_inputs))
-        support = np.unique(np.clip(start + rng.integers(-4, 5, size=6), 0, n - 1))
-        vals = rng.normal(size=support.size)
-        vals /= np.linalg.norm(vals)
-        B[support, j] = vals
-    for i in range(n_outputs):
-        start = min(n - 1, int((i + 0.5) * n / n_outputs))
-        support = np.unique(np.clip(start + rng.integers(-4, 5, size=6), 0, n - 1))
-        vals = rng.normal(size=support.size)
-        vals /= np.linalg.norm(vals)
-        C[i, support] = vals
-
-    # Small direct term avoids accidental rank loss but does not dominate the
-    # network-mediated transfer response.
-    D = 0.015 * np.eye(n_outputs, n_inputs)
-    return A, B, C, D
+    # Put actuators towards the right of their corresponding sensors so that
+    # the directed chain supports nontrivial input-output propagation.
+    sensor = np.linspace(2, n - 2, channels, dtype=int)
+    if separation < 1:
+        raise ValueError("separation must be positive")
+    actuator = np.minimum(n - 1, sensor + int(separation))
+    B = np.zeros((n, channels), dtype=np.float64)
+    C = np.zeros((channels, n), dtype=np.float64)
+    for j in range(channels):
+        B[actuator[j], j] = 1.0
+        C[j, sensor[j]] = 1.0
+    D = 0.005 * np.eye(channels)
+    return A.tocsr(), B, C, D

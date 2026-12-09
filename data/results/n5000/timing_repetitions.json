@@ -1,0 +1,73 @@
+{
+  "n": 5000,
+  "channels": 3,
+  "nnz_A": 9999,
+  "validation_frequencies": 21,
+  "repetitions": 3,
+  "raw_times": {
+    "direct_fp64": [
+      1.9859122010000192,
+      2.0102438750000147,
+      2.061563928999931
+    ],
+    "adaptive_fp64": [
+      {
+        "train_plus_validation_seconds": 1.3890719710000212,
+        "reuse_seconds": 0.013675857000066571
+      },
+      {
+        "train_plus_validation_seconds": 1.6632623510000712,
+        "reuse_seconds": 0.01493179700003111
+      },
+      {
+        "train_plus_validation_seconds": 1.1893992990000015,
+        "reuse_seconds": 0.009261768999976994
+      }
+    ],
+    "adaptive_mixed_ir": [
+      {
+        "train_plus_validation_seconds": 1.170364204000066,
+        "reuse_seconds": 0.011707336000085888
+      },
+      {
+        "train_plus_validation_seconds": 0.9069558889999598,
+        "reuse_seconds": 0.012928584000064802
+      },
+      {
+        "train_plus_validation_seconds": 0.9915426969999999,
+        "reuse_seconds": 0.010968947000037588
+      }
+    ]
+  },
+  "medians": {
+    "direct_fp64_seconds": 2.0102438750000147,
+    "adaptive_fp64_train_plus_validation_seconds": 1.3890719710000212,
+    "adaptive_fp64_reuse_seconds": 0.013675857000066571,
+    "adaptive_mixed_ir_train_plus_validation_seconds": 0.9915426969999999,
+    "adaptive_mixed_ir_reuse_seconds": 0.011707336000085888
+  },
+  "counts": {
+    "direct_fp64_matvecs": 4053,
+    "adaptive_fp64": {
+      "basis_dimension": 42,
+      "basis_matvecs": 42,
+      "low_matvecs": 0,
+      "high_matvecs": 2657,
+      "training_converged": true,
+      "validation_converged": true,
+      "reuse_converged": true,
+      "max_relative_bound_on_reuse": 4.1311286491923926e-07
+    },
+    "adaptive_mixed_ir": {
+      "basis_dimension": 42,
+      "basis_matvecs": 42,
+      "low_matvecs": 2731,
+      "high_matvecs": 186,
+      "training_converged": true,
+      "validation_converged": true,
+      "reuse_converged": true,
+      "max_relative_bound_on_reuse": 4.131117130077659e-07
+    }
+  },
+  "comparison_note": "Wall times are local single-process measurements; not portable and not a substitute for hardware-controlled benchmarking. The adaptive methods include a 5-frequency training sweep and 21-frequency validation refinement; the direct baseline solves the 21-frequency validation grid once. Reuse timings evaluate the converged reduced model on the same 21-point grid with residual bounds and no shifted solves."
+}

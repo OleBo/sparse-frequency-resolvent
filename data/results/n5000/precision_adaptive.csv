@@ -1,0 +1,5 @@
+omega,gain,relative_error_vs_mpmath,max_true_linear_solve_relative_residual,solver_modes,low_precision_matvecs_cumulative,high_precision_matvecs_cumulative
+0.0,0.19250921501453241,2.883558131337625e-16,5.237910182261447e-13,['adaptive->mixed_ir'],161,10
+0.5,0.18947260103868563,2.929771952617246e-16,3.801050537749405e-13,['adaptive->mixed_ir'],323,20
+2.0,0.15305248689542872,3.6269355929632935e-16,8.515516173133637e-12,['adaptive->mixed_ir'],454,29
+4.0,0.09388323872507326,2.9563930678731755e-16,3.189292334378705e-12,['adaptive->mixed_ir'],562,41

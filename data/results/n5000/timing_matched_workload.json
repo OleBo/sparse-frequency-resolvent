@@ -1,0 +1,189 @@
+{
+  "description": "Matched-workload comparison: direct FP64 evaluates the unique union of requested train and validation frequencies once; adaptive methods run training plus validation refinement. All shifted solves use target_rtol=1e-11.",
+  "model": {
+    "n": 5000,
+    "channels": 3,
+    "nnz_A": 9999,
+    "damping": 4.0,
+    "coupling": 3.0,
+    "separation": 30,
+    "training_frequencies": [
+      0.0,
+      0.5,
+      1.0,
+      2.0,
+      4.0
+    ],
+    "validation_frequencies": [
+      0.0,
+      0.2,
+      0.4,
+      0.6000000000000001,
+      0.8,
+      1.0,
+      1.2000000000000002,
+      1.4000000000000001,
+      1.6,
+      1.8,
+      2.0,
+      2.2,
+      2.4000000000000004,
+      2.6,
+      2.8000000000000003,
+      3.0,
+      3.2,
+      3.4000000000000004,
+      3.6,
+      3.8000000000000003,
+      4.0
+    ],
+    "unique_union_frequencies": [
+      0.0,
+      0.2,
+      0.4,
+      0.5,
+      0.6000000000000001,
+      0.8,
+      1.0,
+      1.2000000000000002,
+      1.4000000000000001,
+      1.6,
+      1.8,
+      2.0,
+      2.2,
+      2.4000000000000004,
+      2.6,
+      2.8000000000000003,
+      3.0,
+      3.2,
+      3.4000000000000004,
+      3.6,
+      3.8000000000000003,
+      4.0
+    ],
+    "union_count": 22,
+    "gain_tolerance": 1e-06,
+    "linear_solve_target_rtol": 1e-11
+  },
+  "repetitions": 5,
+  "raw_times": {
+    "direct_fp64_union": [
+      2.048337905999915,
+      1.894386741000062,
+      2.003183166000099,
+      1.8406735609999032,
+      1.9986362269999063
+    ],
+    "adaptive_fp64": [
+      {
+        "train_plus_validation_seconds": 1.3431457760000285,
+        "reuse_seconds": 0.009195453000074849
+      },
+      {
+        "train_plus_validation_seconds": 1.1433782740000424,
+        "reuse_seconds": 0.01052820899985818
+      },
+      {
+        "train_plus_validation_seconds": 1.283328266999888,
+        "reuse_seconds": 0.009950951000064379
+      },
+      {
+        "train_plus_validation_seconds": 1.1564182899999196,
+        "reuse_seconds": 0.05207105800013778
+      },
+      {
+        "train_plus_validation_seconds": 1.2393961180000588,
+        "reuse_seconds": 0.00882146100002501
+      }
+    ],
+    "adaptive_auto_precision": [
+      {
+        "train_plus_validation_seconds": 1.0443243470001562,
+        "reuse_seconds": 0.05073156900016329
+      },
+      {
+        "train_plus_validation_seconds": 1.0599780459999693,
+        "reuse_seconds": 0.010305132999974376
+      },
+      {
+        "train_plus_validation_seconds": 0.9836426239999128,
+        "reuse_seconds": 0.01033570200002032
+      },
+      {
+        "train_plus_validation_seconds": 0.9456270970001697,
+        "reuse_seconds": 0.04578516799983845
+      },
+      {
+        "train_plus_validation_seconds": 1.0726773690000755,
+        "reuse_seconds": 0.014068207000036637
+      }
+    ]
+  },
+  "median_seconds": {
+    "direct_fp64_union": 1.9986362269999063,
+    "adaptive_fp64_train_plus_validation": 1.2393961180000588,
+    "adaptive_auto_precision_train_plus_validation": 1.0443243470001562,
+    "adaptive_fp64_reuse": 0.009950951000064379,
+    "adaptive_auto_precision_reuse": 0.014068207000036637
+  },
+  "counts": {
+    "direct_fp64_union": {
+      "frequencies": 22,
+      "high_precision_matvecs": 4040,
+      "all_union_gains": {
+        "0.0": 0.1925,
+        "0.2": 0.19200812906904968,
+        "0.4": 0.19054712679196625,
+        "0.5": 0.18946553604577385,
+        "0.6000000000000001": 0.18815975304097016,
+        "0.8": 0.18491384628344432,
+        "1.0": 0.18089765597629026,
+        "1.2000000000000002": 0.1762141559347278,
+        "1.4000000000000001": 0.17097498181756832,
+        "1.6": 0.16529459252700388,
+        "1.8": 0.15928512949340126,
+        "2.0": 0.15305227865013965,
+        "2.2": 0.14669226660448398,
+        "2.4000000000000004": 0.14028997481242902,
+        "2.6": 0.13391804963124748,
+        "2.8000000000000003": 0.1276368253366513,
+        "3.0": 0.12149485585818026,
+        "3.2": 0.11552985880211403,
+        "3.4000000000000004": 0.10976990112146433,
+        "3.6": 0.10423468989650801,
+        "3.8000000000000003": 0.0989368670146607,
+        "4.0": 0.093883238653127
+      }
+    },
+    "adaptive_fp64": {
+      "basis_dimension": 42,
+      "basis_matvecs": 42,
+      "low_precision_matvecs": 0,
+      "high_precision_matvecs": 2666,
+      "training_converged": true,
+      "validation_converged": true,
+      "reuse_converged": true,
+      "max_relative_gain_difference_vs_direct_fp64": 2.2608016924099664e-10,
+      "max_relative_bound_on_reuse": 4.1311310260005074e-07,
+      "precision_methods": []
+    },
+    "adaptive_auto_precision": {
+      "basis_dimension": 42,
+      "basis_matvecs": 42,
+      "low_precision_matvecs": 2749,
+      "high_precision_matvecs": 186,
+      "training_converged": true,
+      "validation_converged": true,
+      "reuse_converged": true,
+      "max_relative_gain_difference_vs_direct_fp64": 2.2608000132518528e-10,
+      "max_relative_bound_on_reuse": 4.131132445359279e-07,
+      "precision_methods": []
+    }
+  },
+  "notes": [
+    "Wall times are three local single-process measurements on one shared compute environment; they are descriptive and not portable.",
+    "Direct FP64 solves the union of requested frequencies once; adaptive runs training and then validation refinement, so this is a matched output-workload comparison, not identical algorithmic work.",
+    "The automatic precision mode chooses complex64 iterative refinement only when its condition surrogate passes a heuristic threshold; true complex128 residual checks and FP64 fallback remain active.",
+    "Low-precision and high-precision sparse products are reported separately and must not be added as equal-cost operations."
+  ]
+}

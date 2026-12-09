@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,8 @@ name = "sparse-frequency-resolvent"
 version = "0.1.0"
 description = "Sparse frequency-dependent resolvent solver"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = [
   "numpy>=1.26",
@@ -21,10 +23,16 @@ dev = [
 ]
 
 [project.scripts]
-sparse-frequency-resolvent = "sparse_frequency_resolvent.run_experiment:main"
+sparse-frequency-resolvent = "sparse_frequency_resolvent.run_final_experiment:main"
+sparse-frequency-resolvent-timings = "sparse_frequency_resolvent.repeat_timing_benchmark_matched:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra"

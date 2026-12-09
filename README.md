@@ -1,130 +1,72 @@
-# Sparse frequency-dependent resolvent solver
+# Goal-Oriented Adaptive Resolvent Computation
 
-A reproducible research prototype for
+**Reproducible research prototype — version 0.1.0**
+**Author:** Olaf Bochmann
+**Date:** 9 December 2026
+
+This repository contains a sparse, frequency-dependent solver prototype for
+the input-output transfer operator
 
 $$
 H(z)=C(zI-A)^{-1}B+D,
 $$
 
-with **no explicit formation of the resolvent**. The code applies both
-$H(z)v$ and $H(z)^*w$ through sparse shifted solves, estimates the
-leading singular triplet with a matrix-free Krylov SVD, monitors primal and
-adjoint residuals, and compares independent GMRES solves against recycled
-GCROT(m,k) solves over a frequency sweep.
+without explicitly forming the state-space resolvent. Its focus is the integration of a frequency-shared reduced model, online residual-correction enrichment, output-oriented transfer-error monitoring, and mixed-precision shifted solves with high-precision residual checks.
 
-## Relationship to the book
+> **Research status:** this is a reproducible prototype and benchmark study, not a claim that the underlying Krylov, model-reduction, dual-indicator, or mixed-precision techniques are new. Algorithmic novelty and general superiority have not been established.
 
-This research prototype grew from the computational direction of the
-conceptual chapter “The Resolvent: From Interaction Networks to Spectral
-Response,” associated with *Resolvent Geometry of Complex Systems*. The
-book's public educational companion resources are available at the
-[Spectral Methods companion site](https://olebo.github.io/Spectral-Methods/).
-This repository is the standalone home for the solver, experiments, tests,
-and numerical results.
+## What is included
 
-## Contents
+- `src/sparse_frequency_resolvent/adaptive_resolvent.py` — matrix-free primal/adjoint shifted solves, FP64 and complex64 iterative refinement, a condition-surrogate precision selector, conditional residual bounds, and online block-basis enrichment.
+- `src/sparse_frequency_resolvent/benchmark_models.py` — deterministic synthetic dissipative non-normal chain model.
+- `src/sparse_frequency_resolvent/run_final_experiment.py` — full numerical study, direct FP64 reference, validation grids, small high-precision reference, and figures/CSV/JSON outputs.
+- `src/sparse_frequency_resolvent/repeat_timing_benchmark_matched.py` — five-run matched-workload timing comparison.
+- `src/sparse_frequency_resolvent/high_precision_reference.py` — `mpmath` reference calculation for a reduced-size problem.
+- `tests/` — 6 adaptive-solver tests.
+- `data/results/n5000/` — numerical results, raw timing records and CSV data for the 5,000-state experiment.
+- `data/results/figures/` — gain, enrichment and timing plots.
+- `paper/final_research_contribution.pdf` and `.tex` — research report and editable source.
+- `ENVIRONMENT.md` — versions and compute environment for the recorded timing run.
 
-- `src/sparse_frequency_resolvent/resolvent_sparse.py`: solver, matrix-free transfer actions, Krylov SVD,
-  residual monitoring, goal-oriented residual correction.
-- `src/sparse_frequency_resolvent/benchmark_models.py`: deterministic sparse non-normal benchmark model.
-- `src/sparse_frequency_resolvent/high_precision_reference.py`: reduced-size mpmath reference calculation.
-- `src/sparse_frequency_resolvent/run_experiment.py`: full reproducible experiment and plots/CSVs/JSON.
-- `tests/test_resolvent_sparse.py`, `tests/test_block_krylov.py`: mathematical and numerical tests.
-- `src/sparse_frequency_resolvent/block_krylov.py`: frequency-shared block Arnoldi projection and reduced transfer actions.
+## Main result
 
-## Install
-
-```bash
-python -m pip install -e .
-```
-
-## Run tests
-
-```bash
-python -m pip install -r requirements-dev.txt
-python -m pytest -q
-```
-
-## Run the experiment
-
-```bash
-sparse-frequency-resolvent
-```
-
-The default benchmark uses a sparse state matrix with 1,200 states and an
-8-input/8-output transfer map, evaluated at 9 frequencies. It compares:
-
-1. independent restarted GMRES solves at each frequency;
-2. GCROT(m,k) with separate primal and adjoint recycle spaces retained across
-   frequency shifts.
-
-Both use the same Jacobi preconditioner, inner relative tolerance and outer
-singular-value tolerance. The benchmark reports sparse matrix-vector counts,
-Krylov work estimates, wall time, true shifted-system residuals and singular
-triplet residuals. Wall-clock time is descriptive and hardware-dependent;
-matvec counts and residuals are the more reproducible comparison.
-
-The high-precision reference uses `mpmath` at 60 and 80 decimal digits on a
-reduced 56-state instance. This is intentionally separate from the larger
-sparse sweep: dense arbitrary-precision factorization is a verification tool,
-not the scalable algorithm. The agreement between the two mpmath precisions
-checks that the reference itself has stabilized.
-
-
-## Measured default benchmark (9 December 2026)
-
-The default 1,200-state synthetic benchmark has 7,185 nonzeros in `A`, 8
-inputs, 8 outputs and 9 frequency samples. The following results were
-recorded in the supplied environment; wall times are not portable.
-
-| Method | Sparse operator products | Wall time | Maximum true shifted-system residual | Maximum relative gain difference vs. GMRES |
-|---|---:|---:|---:|---:|
-| Independent GMRES + matrix-free SVD | 9,305 | 2.095 s | 1.995e-10 | reference |
-| GCROT(m,k) recycling | 10,432 | 6.595 s | 1.994e-10 | 8.14e-11 |
-| Shared block Arnoldi, basis dimension 176, including validation/correction | 1,926 | 0.701 s | 1.967e-10 | 8.95e-7 |
-
-For the selected block-Arnoldi execution path, this is about 4.83 times fewer
-counted sparse products and about 2.99 times lower measured wall time than
-the independent GMRES baseline. The gain discrepancy meets the requested
-`1e-6` benchmark target. GCROT recycling did not improve this larger case; it
-used more sparse products and more wall time. A smaller 420-state run is
-provided in `data/results/n420/` and demonstrates that the relative performance of
-GCROT can change with problem size and implementation conditions.
-
-**Important qualification:** selecting basis dimension 176 took an additional
-1.12 seconds in an offline sweep over candidate dimensions. That sweep used
-the independent GMRES gains as the comparison reference. Its time is not
-included in the 0.701-second selected-basis execution result, and its
-operator-product count is not included in the 1,926 products. Therefore the
-current experiment demonstrates an efficient *selected reduced-model
-evaluation and validation path*, not yet a fully automatic, one-pass adaptive
-algorithm that discovers its own basis dimension without a reference sweep.
-Goal-oriented adaptive enrichment is the next algorithmic task.
-
-A separate 56-state, 5-input/5-output calculation used `mpmath` LU solves at
-60 and 80 decimal digits. The two references agreed to a maximum absolute
-gain difference of `3.58e-60`; the FP64 GMRES results differed from the
-80-digit reference by at most `8.62e-15` relative. This is a reduced-size
-precision check, not a high-precision reference for the 1,200-state problem.
-
-The full numerical tables are in `data/results/default/`; the report is available in
-[paper/sparse_frequency_resolvent_method.pdf](paper/sparse_frequency_resolvent_method.pdf).
-
-## Mathematical details
-
-For the primal action, solve
+The primary benchmark is a deterministic 5,000-state sparse upper-bidiagonal non-normal chain
 
 $$
-(zI-A)x=Bv,\qquad H(z)v=Cx+Dv.
+A=-4I+3S,
 $$
 
-For the adjoint action, solve
+where `S` is the first-superdiagonal shift. The matrix has 9,999 nonzeros, three input channels and three output channels. The input/output channels are separated along the chain. For imaginary-axis frequencies, the Hermitian part of `zI-A` has the analytic lower bound `beta = damping - coupling = 1`.
 
-$$
-(\bar z I-A^*)q=C^*w,\qquad H(z)^*w=B^*q+D^*w.
-$$
+The training grid is `{0, 0.5, 1, 2, 4}` and the validation grid contains 21 points on `[0, 4]`. The target relative transfer-gain error is `1e-6` and the target shifted-solve residual is `1e-11`.
 
-For an approximate block solution $\widehat X$, define
+### Five-run matched-workload timing
+
+The independent FP64 baseline solves the 22 unique frequencies in the union of the training and validation grids once. The adaptive methods include both training and validation-refinement phases. All shifted solves use the same configured target relative residual.
+
+| Method | Median | Range | Relative speedup |
+|---|---:|---:|---:|
+| Independent FP64, 22 frequencies | 1.999 s | 1.841–2.048 s | 1.00× |
+| Adaptive FP64, training + validation | 1.239 s | 1.143–1.343 s | 1.61× |
+| Adaptive automatic precision, training + validation | 1.044 s | 0.946–1.073 s | 1.91× |
+
+These wall times are from one container environment with three CPUs visible to the process. They are descriptive, not portable performance claims. No GPU was used.
+
+### Work and accuracy
+
+- The adaptive reduced basis reaches dimension 42.
+- Adaptive FP64 uses 42 basis-generation products plus 2,666 high-precision operator products: 2,708 counted products versus 4,040 for the independent FP64 baseline, approximately 33.0% fewer in this benchmark.
+- Automatic precision uses 42 basis-generation products, 2,749 complex64 products and 186 complex128 products. Products at different precisions should not be treated as equal-cost work. The high-precision product count is reduced by approximately 95.4% relative to the direct baseline, with the additional low-precision products.
+- Maximum observed relative gain difference from the independent FP64 reference is approximately `2.261e-10`.
+- Maximum reported relative conditional bound on the reused validation grid is approximately `4.132e-7`, below the `1e-6` target.
+- The reduced-size 36-state `mpmath` reference at 50 and 70 decimal digits agrees to a maximum absolute difference of approximately `4.0e-51`. This high-precision calculation is not a reference for the 5,000-state system.
+- The condition-surrogate policy selects mixed precision on the benign chain and falls back to FP64 on a separate near-boundary probe.
+
+See `data/results/n5000/research_summary.json` and `data/results/n5000/timing_matched_workload.json` for machine-readable details.
+
+## Mathematical error monitoring
+
+For an approximate state response `Xhat`, define
 
 $$
 F=B-(zI-A)\widehat X.
@@ -133,118 +75,77 @@ $$
 Then
 
 $$
-H-\widehat H=C(zI-A)^{-1}F.
+H(z)-\widehat H(z)=C(zI-A)^{-1}F.
 $$
 
-The prototype estimates this output error by solving the correction systems
-$(zI-A)\Delta X=F$ and measuring $\|C\Delta X\|_2$. This is a
-goal-oriented a-posteriori estimator. It is not a mathematically verified
-certificate unless errors in the correction solves are also bounded.
-
-The dual-weighted indicator for candidate singular vectors $u,v$ uses
+If a positive lower bound $\beta \leq \sigma_{\min}(zI-A)$ is available, then
 
 $$
-M(z)^*y=C^*u,\qquad u^*(H-\widehat H)v=y^*Fv,
+\|H-\widehat H\|_2\leq \frac{\|C\|_2\|F\|_F}{\beta}.
 $$
 
-when the adjoint equation is solved exactly. The program reports the adjoint
-residual separately; the scalar is therefore treated as an estimator, not a
-certified bound.
-
-## Recycled Krylov detail
-
-The recycled run uses SciPy's `gcrotmk`. Separate primal and adjoint recycle
-banks are maintained. The stored solution-space vectors are retained between
-shifted systems, while their operator images are discarded and recomputed for
-the new shift (`discard_C=True`). This avoids reusing stale products from the
-previous frequency.
-
-## Limitations
-
-- The benchmark is synthetic and uses a stable directed acyclic coupling
-  matrix with spectrum exactly at -1; it is not a calibrated physical system.
-- The current singular-triplet estimate relies on inexact inner solves. Tight
-  inner tolerances and explicit singular residual checks mitigate, but do not
-  completely remove, inexact-Krylov effects.
-- The `goal_oriented_transfer_correction` routine forms the small transfer
-  matrix via block solves and performs correction solves. It does not form the
-  state-space resolvent.
-- No adaptive mixed precision is implemented yet. The high-precision
-  reference is established first so that a later lower-precision method can
-  be judged against it.
-- The current implementation is a prototype, not yet a production solver.
-
-## Frequency-shared block Arnoldi experiment
-
-In addition to GCROT shift recycling, the experiment builds a single block
-Arnoldi basis generated by the input map `B` and reuses it across the entire
-frequency sweep.  With `V` orthonormal, the reduced model is
+If an approximate correction $\widetilde{\Delta X}$ has residual
 
 $$
-H_m(z)=CV(zI-V^*AV)^{-1}V^*B+D.
+G=F-(zI-A)\widetilde{\Delta X},
 $$
 
-The state-space resolvent is still never formed.  The reduced shifted system
-has dimension equal to the selected Krylov basis size, independent of the
-original state dimension.  The projection is a standard block-Krylov
-reduced-order model; this benchmark tests its accuracy/work trade-off, not a
-new projection algorithm.
-
-The default run tests block dimensions 80, 112, 144, 176, 208 and 240. The
-program searches the requested `--basis-dims` and selects the smallest
-basis whose maximum relative leading-gain difference from the independent
-GMRES baseline is at most `--gain-target`.  This basis search is an offline
-benchmark calibration and its time is reported separately.  In an actual
-application, the dimension would be chosen using the goal-oriented residual
-monitor and/or a prescribed validation policy rather than an expensive GMRES
-reference sweep.
-
-For each selected reduced result, the experiment checks the approximate
-singular modes against full sparse primal and adjoint actions.  It also
-computes the dual-weighted residual indicator
+then a sharper conditional bound is
 
 $$
-\eta_{u,v}(z)=|y^*Fv|, \qquad
-(zI-A)^*y=C^*u,
+\|H-\widehat H\|_2\leq
+\|C\widetilde{\Delta X}\|_2+
+\frac{\|C\|_2\|G\|_F}{\beta}.
 $$
 
-for the reduced dominant singular vectors.  At the frequency of maximum
-gain, it additionally solves the block correction systems
+The code converts an absolute singular-value error bound $\epsilon$ to a bound relative to the unknown true gain using $\epsilon / (\widehat{\gamma} - \epsilon)$, provided $\epsilon < \widehat{\gamma}$.
 
-$$
-(zI-A)\Delta X=F,
-\qquad \Delta H=C\Delta X,
-$$
+**Important:** these are exact-arithmetic inequalities conditional on a valid $\beta$. The current floating-point residuals and Gershgorin calculations are not interval-verified. Therefore the output is a conditional numerical bound, not a machine-verified certificate. If no positive lower bound is available, the correction quantity is reported as an estimator, not as a rigorous upper bound.
 
-and reports `||DeltaH||_2`.  Since
+The dual-weighted scalar is also reported as a directional diagnostic. It is not a bound on the full transfer-operator norm and is not the current stopping criterion; the stopping criterion uses the output-oriented transfer norm estimate.
 
-$$
-H(z)-H_m(z)=C(zI-A)^{-1}F,
-$$
+## Installation and tests
 
-this correction norm bounds the absolute change in the leading singular
-value in exact arithmetic.  In the prototype, correction solves are carried
-out to a tight residual tolerance but are not interval-certified, so the
-reported quantity is an a-posteriori numerical estimator rather than a
-formal proof certificate.
-
-## Expected interpretation of the current experiment
-
-The default synthetic run is intended to demonstrate the complete workflow.
-It is not evidence that the same speedup will occur on every sparse physical
-operator.  In particular, the block Krylov basis is generated from the
-specified input space `B`; it is naturally suited to input-output analysis
-for that actuator model, not to approximating the full intrinsic resolvent
-on arbitrary right-hand sides.
-
-
-## Quick smaller run
+Python 3.10 or later is required.
 
 ```bash
-sparse-frequency-resolvent --n 420 --nfreq 11 --omega-max 4 \
-  --basis-dims 48 64 80 96 112 128 --output data/results/n420
+python -m pip install -e ".[dev]"
+python -m pytest -q tests
 ```
+
+The current test record is **6 passed**.
+
+## Reproduce the main experiment
+
+From the repository root:
+
+```bash
+sparse-frequency-resolvent \
+  --n 5000 --channels 3 --damping 4 --coupling 3 \
+  --separation 30 --gain-tolerance 1e-6 \
+  --solve-rtol 1e-11 --output data/results/n5000/recomputed
+```
+
+This produces a fresh experiment summary, frequency CSVs, plots and a high-precision small reference in `data/results/n5000/recomputed/`.
+
+To repeat the matched-workload timings (five repetitions):
+
+```bash
+sparse-frequency-resolvent-timings
+```
+
+This updates `data/results/n5000/timing_matched_workload.json`.
+
+## Related work and novelty boundary
+
+The following prior work is directly relevant to the components used here:
+
+- Druskin and Simoncini, *Adaptive rational Krylov subspaces for large-scale dynamical systems*, 2011, [DOI 10.1016/j.sysconle.2011.04.013](https://doi.org/10.1016/j.sysconle.2011.04.013).
+- Römer et al., *An adaptive sparse grid rational Arnoldi method for uncertainty quantification of dynamical systems in the frequency domain*, 2021, [DOI 10.1002/nme.6761](https://doi.org/10.1002/nme.6761).
+- Buttari, Liu, Mary and Vieublé, *Mixed precision strategies for preconditioned GMRES: a comprehensive analysis*, published 30 November 2026, [DOI 10.1093/imanum/drag071](https://doi.org/10.1093/imanum/drag071).
+
+These sources establish that adaptive Krylov reduction, dual error indicators in frequency sweeps and mixed-precision GMRES are active and established topics. This study makes no first-of-kind claim. A publication would require stronger comparison with established rational-Arnoldi/model-reduction implementations, verified error control, and validation on physically grounded models.
 
 ## License
 
-No software license has been assigned yet; all rights are reserved.
+This project is licensed under the [MIT License](LICENSE). Third-party dependencies remain subject to their own licenses.

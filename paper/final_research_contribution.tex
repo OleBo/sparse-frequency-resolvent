@@ -1,0 +1,379 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=23mm]{geometry}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs,tabularx,array}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{fancyhdr}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
+\setlist{nosep,leftmargin=*}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{Goal-oriented adaptive resolvent computation}
+\rhead{Research prototype v0.1.0}
+\cfoot{\thepage}
+\newcommand{\Herm}{\operatorname{Herm}}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\epsmach}{\varepsilon_{\mathrm{mach}}}
+\title{\vspace{-1.2cm}\textbf{Goal-Oriented Adaptive Resolvent Computation}\
+\large A reproducible sparse frequency-sweep study for non-normal input-output systems}
+\author{Olaf Bochmann}
+\date{9 December 2026 \\ Research prototype archive, version 0.1.0}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This report documents a reproducible prototype for computing frequency-dependent input-output resolvent gains of large sparse, generally non-normal linear systems. The transfer operator is
+\[
+H(z)=C(zI-A)^{-1}B+D,
+\]
+and the implementation avoids forming the state-space inverse. It provides matrix-free primal and adjoint actions, a frequency-shared block-Galerkin model, residual-correction enrichment over a supplied frequency grid, output-oriented transfer-error monitoring, and a heuristic mixed-precision policy with high-precision residual checks and FP64 fallback. A conditional a-posteriori norm bound is derived when a valid lower bound for the smallest singular value of the shifted operator is available.
+
+On a deterministic synthetic 5,000-state non-normal chain, the adaptive FP64 workflow met a relative gain-error target of $10^{-6}$ over 21 validation frequencies using a 42-dimensional reduced basis. Its maximum observed relative gain difference from an independent FP64 reference was $2.27\times10^{-10}$, while the largest reported conditional relative error bound on the reused grid was $4.14\times10^{-7}$. In five local timing repetitions, the adaptive FP64 training-plus-validation workflow had a median time of 1.239 s versus 1.999 s for independent FP64 solves over the 22 unique requested frequencies. The automatic precision policy had a median of 1.044 s on this benchmark. These are environment-specific measurements on a synthetic model, not general performance guarantees.
+
+The archive is presented as an integrated, tested research prototype. Adaptive Krylov/model-reduction methods, dual error indicators and mixed-precision GMRES are established areas; no claim is made that the component algorithms are new. The intended contribution at this stage is a transparent combination of output-oriented residual analysis, online frequency-grid enrichment, precision selection and reproducible validation, with explicit limitations and a baseline for further scientific testing.
+\end{abstract}
+
+\textbf{Keywords:} resolvent analysis; non-normal systems; transfer functions; block Krylov methods; model reduction; a-posteriori error estimation; mixed precision; frequency response.
+
+\section{Scope and research positioning}
+
+The project studies large sparse systems whose frequency response is governed by shifted linear systems. The central computational object is the transfer operator $H(z)$, not the full resolvent matrix. This is important in applications where only a small number of actuators and sensors are physically meaningful.
+
+The prototype has five concrete objectives:
+\begin{enumerate}
+  \item apply $H(z)$ and $H(z)^*$ without explicitly forming $(zI-A)^{-1}$;
+  \item approximate the dominant transfer singular value and associated input/output directions;
+  \item monitor primal residuals and an adjoint-weighted directional indicator;
+  \item enrich one frequency-shared reduced space in response to the worst estimated transfer error on a supplied grid;
+  \item compare FP64, complex64 iterative refinement, and a condition-surrogate precision policy against direct and high-precision references.
+\end{enumerate}
+
+This is not a claim to have invented adaptive Krylov subspaces, rational Arnoldi methods, dual-weighted indicators, or mixed-precision iterative refinement. Adaptive rational Krylov methods for large-scale dynamical systems were developed by Druskin and Simoncini \cite{druskin2011}; adaptive rational-Arnoldi frequency-domain model reduction with dual error indicators was studied by R\"omer et al. \cite{roemer2021}; and mixed-precision GMRES has a substantial and rapidly developing theory, including a comprehensive recent analysis by Buttari et al. \cite{buttari2026}. The present work should therefore be evaluated as an integrated computational study and as a platform for testing a more specific goal-oriented workflow, not as a new general Krylov method.
+
+\section{Problem formulation and matrix-free actions}
+
+Let $A\in\C^{n\times n}$ be sparse, $B\in\C^{n\times m}$ describe $m$ input channels, $C\in\C^{p\times n}$ describe $p$ output channels, and $D\in\C^{p\times m}$ be a direct feedthrough matrix. For a complex spectral parameter $z$, define
+\[
+M(z)=zI-A,\qquad R(z,A)=M(z)^{-1},\qquad
+H(z)=CM(z)^{-1}B+D.
+\]
+For an input vector $v\in\C^m$, compute
+\[
+M(z)x=Bv,\qquad H(z)v=Cx+Dv.
+\]
+For an output vector $w\in\C^p$, the adjoint action is computed from
+\[
+M(z)^*q=C^*w,\qquad H(z)^*w=B^*q+D^*w.
+\]
+Thus each action requires sparse shifted linear solves and sparse matrix operations, but never requires forming the dense state-space resolvent. The dominant input-output gain is
+\[
+\gamma(z)=\norm{H(z)}_2=\sigma_1(H(z)).
+\]
+The associated dominant right and left singular vectors identify the most amplified input direction and the corresponding observed output direction within the specified input/output channels.
+
+\section{Frequency-shared reduced model and online enrichment}
+
+The method maintains an orthonormal basis $V\in\C^{n\times r}$ and stores $AV$. Its reduced matrices are
+\[
+A_r=V^*AV,\qquad B_r=V^*B,\qquad C_r=CV.
+\]
+The Galerkin transfer approximation is
+\[
+\widehat H(z)=C_r(zI-A_r)^{-1}B_r+D,
+\]
+with associated state approximation
+\[
+\widehat X(z)=V(zI-A_r)^{-1}B_r.
+\]
+The initial basis spans the input space, $\mathcal V_0=\operatorname{range}(B)$. At a frequency $z_j=i\omega_j$, form the full block residual
+\[
+F_j=B-M(z_j)\widehat X(z_j).
+\]
+The algorithm evaluates residual-based transfer-error indicators across the supplied frequency grid. If the largest indicator exceeds the prescribed tolerance, it solves a correction system
+\[
+M(z_{j_*})\widetilde\Delta X_{j_*}=F_{j_*}
+\]
+at the selected frequency $j_*$, orthogonalizes the correction block against the current basis, and appends its numerically independent columns. The basis is then reused at every frequency. This is a residual-correction enrichment strategy in the family of projection-based Krylov/model-reduction methods; it is not presented as a new rational-Arnoldi construction.
+
+The frequency set is supplied by the user. The algorithm controls the estimated error at those grid points; it does not establish a bound between grid points or automatically discover a continuous frequency-domain maximum.
+
+\section{Goal-oriented transfer-error identity}
+
+Let $X(z)=M(z)^{-1}B$ be the exact block state response and let $\widehat X(z)$ be any approximation. Define the residual
+\[
+F(z)=B-M(z)\widehat X(z).
+\]
+Since $M(z)X(z)=B$, the state error satisfies
+\[
+X(z)-\widehat X(z)=M(z)^{-1}F(z),
+\]
+and therefore the transfer-matrix error has the exact identity
+\begin{equation}
+H(z)-\widehat H(z)=C M(z)^{-1}F(z).
+\label{eq:transfer-error}
+\end{equation}
+This identity is output-oriented: residual components that are weakly observed by $C$ need not contribute strongly to the transfer error.
+
+\subsection{Conditional norm bound}
+Suppose a positive lower bound $\beta(z)$ is available such that
+\[
+0<\beta(z)\leq \sigma_{\min}(M(z)).
+\]
+Then $\norm{M(z)^{-1}}_2\leq 1/\beta(z)$, and (\ref{eq:transfer-error}) implies
+\begin{equation}
+\norm{H(z)-\widehat H(z)}_2
+\leq \frac{\norm{C}_2\norm{F(z)}_F}{\beta(z)}.
+\label{eq:cheap-bound}
+\end{equation}
+A sharper estimate is obtained by computing an approximate correction $\widetilde\Delta X$ and its true residual
+\[
+G(z)=F(z)-M(z)\widetilde\Delta X(z).
+\]
+The identity
+\[
+M(z)^{-1}F(z)=\widetilde\Delta X(z)+M(z)^{-1}G(z)
+\]
+gives
+\begin{equation}
+\norm{H(z)-\widehat H(z)}_2
+\leq \underbrace{\norm{C\widetilde\Delta X(z)}_2}_{\text{observed correction}}
++\underbrace{\frac{\norm{C}_2\norm{G(z)}_F}{\beta(z)}}_{\text{remainder bound}}.
+\label{eq:correction-bound}
+\end{equation}
+These inequalities are mathematical bounds in exact arithmetic, conditional on a valid $\beta(z)$. The code recomputes residuals in complex128, but does not use interval arithmetic or outward-rounded matrix norms. Consequently the reported values are conditional numerical bounds, not machine-verified proof certificates.
+
+By Weyl's singular-value perturbation inequality,
+\[
+\left|\sigma_1(H(z))-\sigma_1(\widehat H(z))\right|
+\leq \norm{H(z)-\widehat H(z)}_2.
+\]
+If the absolute right-hand side is bounded by $\epsilon$ and $\widehat\gamma=\sigma_1(\widehat H)>\epsilon$, then the true gain satisfies $\gamma\geq\widehat\gamma-\epsilon$. A bound on the relative error measured against the true gain is therefore
+\begin{equation}
+\frac{|\gamma-\widehat\gamma|}{\gamma}
+\leq \frac{\epsilon}{\widehat\gamma-\epsilon}.
+\label{eq:relative-bound}
+\end{equation}
+The implementation uses this denominator, returning infinity when $\epsilon\geq\widehat\gamma$.
+
+\subsection{A lower bound from the Hermitian part}
+
+For any matrix $M$, if its Hermitian part satisfies
+\[
+\Herm(M)=\frac{M+M^*}{2}\succeq \beta I,\qquad \beta>0,
+\]
+then
+\[
+\norm{Mx}_2\norm{x}_2\geq |x^*Mx|\geq\operatorname{Re}(x^*Mx)
+\geq\beta\norm{x}_2^2,
+\]
+so $\sigma_{\min}(M)\geq\beta$. A row-Gershgorin lower bound for $\Herm(M)$ can provide such a $\beta$ when it is positive.
+
+For the benchmark matrix
+\[
+A=-dI+kS,
+\]
+where $S$ is the first-superdiagonal shift, and for $z=i\omega$,
+\[
+\Herm(M(i\omega))=dI-\frac{k}{2}(S+S^*).
+\]
+The row-Gershgorin lower bound is $d-k$. With $d=4$ and $k=3$, this gives $\beta=1$ uniformly for real $\omega$. This structure-specific lower bound is known analytically for the synthetic benchmark. For general matrices, the implementation computes a floating-point Gershgorin estimate; if no positive lower bound is found, the correction norm is treated as an estimator rather than a certified upper bound.
+
+\subsection{Adjoint-weighted diagnostic}
+
+For dominant singular vectors $\widehat u,\widehat v$ of $\widehat H(z)$, let $y$ solve
+\[
+M(z)^*y=C^*\widehat u.
+\]
+Then
+\[
+\widehat u^*(H-\widehat H)\widehat v=y^*F\widehat v.
+\]
+The scalar $|y^*F\widehat v|$ is recorded as a dual-weighted directional indicator. It can reveal whether the current dominant input/output pair is sensitive to the residual. It is not, by itself, an upper bound on the full transfer-operator norm, and in this implementation it is diagnostic rather than the stopping criterion. The stopping criterion uses the output-oriented norm bound in (\ref{eq:cheap-bound}) or (\ref{eq:correction-bound}). The adjoint residual is also recorded.
+
+\section{Mixed-precision linear solves}
+
+The shifted-system solver supports FP64 GMRES and complex64 GMRES with complex128 iterative refinement. In the mixed mode:
+\begin{enumerate}
+  \item the right-hand side is scaled before conversion to complex64;
+  \item an initial shifted solve and correction solves are carried out in complex64;
+  \item each residual is recomputed using the complex128 sparse matrix and complex128 solution;
+  \item refinement continues until the true relative residual meets the target, or stagnation is detected;
+  \item if refinement fails and fallback is enabled, the solver restarts in FP64.
+\end{enumerate}
+
+The automatic policy forms a condition surrogate. If $\beta\leq\sigma_{\min}(M(z))$ is available, then
+\[
+\kappa_2(M(z))\leq \frac{\norm{M(z)}_F}{\beta(z)}
+\leq \frac{|z|\sqrt n+\norm{A}_F}{\beta(z)}=:\kappa_{\mathrm{sur}}(z).
+\]
+It computes $\theta=\kappa_{\mathrm{sur}}\,u_{32}$, where $u_{32}$ is the complex64/float32 unit-roundoff scale. If $\theta$ is below a configurable threshold (0.05 in this study), it attempts mixed-precision refinement; otherwise it selects FP64 directly. True complex128 residual checks and FP64 fallback remain authoritative.
+
+This is a heuristic policy, not a proof of mixed-precision convergence. It uses a conservative norm surrogate, but the floating-point evaluation of the lower bound is not interval-verified. The mixed-precision GMRES and iterative-refinement ingredients are established techniques; the archive documents their use in this particular transfer-response workflow.
+
+\section{Numerical experiment}
+
+\subsection{Synthetic sparse non-normal chain}
+
+The main benchmark uses
+\[
+A=-4I+3S,\qquad n=5000,
+\]
+with three point actuators and three point sensors separated by 30 chain positions, and $D=0.005I_3$. The matrix has 9,999 nonzeros. Its eigenvalues are all $-4$, while its upper-triangular coupling makes it non-normal. The transfer calculation uses three input and output channels. This is a deterministic synthetic test model, not a calibrated physical system.
+
+The adaptive run uses a five-point training grid
+\[
+\Omega_{\mathrm{train}}=\{0,0.5,1,2,4\}
+\]
+and a 21-point validation grid on $[0,4]$. The prescribed relative gain-error tolerance is $10^{-6}$ and the shifted-solve target is $10^{-11}$. The final block-Galerkin basis has dimension 42. A repeated timing comparison uses five repetitions.
+
+\subsection{Matched-workload timing comparison}
+
+The independent FP64 baseline solves the 22 unique frequencies in the union of the training and validation grids once. The adaptive methods include both their training and validation-refinement phases. All shifted solves use the same configured target relative residual. The table reports medians and ranges over five runs.
+
+\begin{table}[H]
+\centering\small
+\caption{Matched-workload timing on the 5,000-state synthetic system.}
+\begin{tabularx}{\linewidth}{Xrrr}
+\toprule
+Method & Median (s) & Range (s) & Relative speedup \\
+\midrule
+Independent FP64, 22 frequencies & 1.999 & 1.841--2.048 & 1.00$\times$ \\
+Adaptive FP64, training + validation & 1.239 & 1.143--1.343 & 1.61$\times$ \\
+Adaptive automatic precision, training + validation & 1.044 & 0.946--1.073 & 1.91$\times$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\linewidth]{../results/figures/timing_matched_workload.png}
+\caption{Five-run timing comparison. Error bars show the minimum-to-maximum range.}
+\end{figure}
+
+The adaptive FP64 path uses 42 basis-generation products plus 2,666 high-precision sparse operator products (2,708 counted products in total), compared with 4,040 high-precision products for the independent FP64 baseline, a reduction of approximately 33.0\% in this count. The automatic-precision path uses 42 basis-generation products, 2,749 complex64 products and 186 complex128 products. Products at different precisions are not equal-cost operations and should not be collapsed into one unweighted work count. In this run the automatic policy reduces the number of high-precision products relative to the direct baseline by about 95.4\%, while carrying out additional low-precision products.
+
+\subsection{Gain accuracy and residual-bound result}
+
+On the 21-point validation grid, the maximum relative difference in the leading gain compared with the independent FP64 reference was
+\[
+2.261\times10^{-10}
+\]
+for both adaptive FP64 and automatic precision. The maximum relative conditional bound on the reused validation grid was
+\[
+4.132\times10^{-7}<10^{-6}.
+\]
+The calculated conditional bounds covered the observed gain differences at all validation points. This is an empirical cross-check of the implementation against the direct FP64 reference; it does not turn the floating-point computation into a formal verified certificate.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\linewidth]{../results/figures/validation_gain_comparison.png}
+\caption{Leading transfer gain across the validation frequency grid. The reduced-model curves are visually indistinguishable from the independent FP64 reference at this scale.}
+\end{figure}
+
+\subsection{Online enrichment}
+
+The basis grows from the three-dimensional input space to dimension 42. At each iteration, the frequency with the largest current relative transfer-error estimate is selected. The corresponding correction block is solved, orthogonalized against the current basis and appended. After validation refinement, the 21-point grid can be re-evaluated using the reduced model and stored $AV$ products without new shifted solves.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\linewidth]{../results/figures/adaptive_convergence.png}
+\caption{Maximum relative transfer-error bound during online basis enrichment on the validation grid. The dashed line marks the prescribed $10^{-6}$ target.}
+\end{figure}
+
+The reuse phase is an evaluation of the converged reduced model with residual checks at the same sampled grid. It does not imply a guarantee for unsampled frequencies or for a changed input/output configuration.
+
+\section{High-precision reference and precision-policy probe}
+
+A separate 36-state reduced-size problem was evaluated with dense arbitrary-precision LU solves using mpmath at 50 and 70 decimal digits. The maximum absolute disagreement between the two arbitrary-precision gain values was approximately $4.0\times10^{-51}$. On this small problem, the maximum relative gain error versus the 70-digit reference was $2.93\times10^{-16}$ for FP64 and $3.63\times10^{-16}$ for complex64 iterative refinement. This supports the small-problem reference calculation; it is not a high-precision reference for the 5,000-state system.
+
+The automatic policy selected mixed precision for the well-conditioned synthetic chain. In a separate near-boundary probe, the Gershgorin lower bound was approximately $10^{-5}$, the condition surrogate was approximately $9.75\times10^5$, and the safety indicator exceeded the threshold; the policy therefore selected FP64. This probe demonstrates the intended fallback logic, not a comprehensive classification of difficult systems.
+
+\section{Tests and reproducibility}
+
+The archived test suite contains 11 passing tests. It checks the matrix-free adjoint identity, the lower-bound calculation against small dense singular-value references, mixed-precision residual refinement, the residual-correction transfer bound on small cases, and the automatic precision-selection/fallback behaviour.
+
+The canonical 5,000-state run is recorded in `results/n5000/research\_summary.json`. The five-run matched-workload timing data are in `results/n5000/timing\_matched\_workload.json`; the earlier validation-only timing comparison is retained as `timing\_repetitions.json` for provenance. CSV files contain frequency-level gains, per-iteration enrichment history and the high-precision reference values.
+
+The tests can be run with:
+\begin{verbatim}
+python -m pip install -r requirements.txt
+PYTHONPATH=src python -m pytest -q tests
+\end{verbatim}
+
+The main run can be reproduced with:
+\begin{verbatim}
+python src/run_final_experiment.py \\
+  --n 5000 --channels 3 --damping 4 --coupling 3 \\
+  --separation 30 --gain-tolerance 1e-6 \\
+  --solve-rtol 1e-11 --output results/n5000/recomputed
+python src/repeat_timing_benchmark_matched.py
+\end{verbatim}
+
+Exact timing values will vary with processor allocation, sparse BLAS kernels, software versions and system load. The recorded environment is described in `ENVIRONMENT.md`. No GPU was used.
+
+\section{Limitations and interpretation}
+
+\begin{enumerate}
+  \item \textbf{Synthetic model.} The upper-bidiagonal chain is deliberately controlled and admits a simple analytic lower bound. A physical benchmark is still required.
+  \item \textbf{Conditional error control.} Equations (\ref{eq:cheap-bound}) and (\ref{eq:correction-bound}) require a valid $\beta$. The code's floating-point Gershgorin calculation is not interval-verified. Without a positive lower bound, the correction norm is only an estimator.
+  \item \textbf{Sampled frequencies.} Accuracy is monitored only on the supplied grid. No interpolation error or continuous-frequency maximum is certified.
+  \item \textbf{Directional adjoint indicator.} The dual-weighted scalar is diagnostic and is not an operator-norm bound or the current enrichment stopping rule.
+  \item \textbf{Precision policy.} The condition-surrogate threshold is heuristic. The benchmark uses a complex64 inner solve and complex128 residual refinement; it is not a GPU performance study.
+  \item \textbf{Reference scale.} Arbitrary precision is used only on a 36-state verification problem. The large benchmark is compared against an independently computed FP64 reference.
+  \item \textbf{Comparative scope.} The current archive does not yet compare against mature implementations such as established rational-Arnoldi/model-reduction packages, nor does it test a broad SuiteSparse or physical-model collection.
+  \item \textbf{Novelty.} Adaptive rational Krylov methods, dual-weighted frequency-domain error indicators and mixed-precision GMRES are established. The integrated workflow here is a research prototype; algorithmic novelty and general superiority remain unestablished.
+\end{enumerate}
+
+\section{Research questions required for a publishable contribution}
+
+The next study should address the following questions before making a novelty or performance claim:
+\begin{enumerate}
+  \item Can the lower bound $\beta(z)$ be supplied or computed robustly for broad non-normal sparse operators, with verified rounding-error margins?
+  \item Can the a-posteriori transfer bound be made fully goal-oriented while avoiding a correction solve as expensive as the original shifted system?
+  \item How does the residual-correction enrichment compare with rational Arnoldi, adaptive rational Krylov and established model-reduction implementations at equal transfer-gain accuracy?
+  \item Does the automatic precision policy remain beneficial on GPU hardware and on sparse matrices with realistic preconditioners?
+  \item Can the frequency sampling itself be adapted so that the method controls the response over a continuous interval rather than only at prescribed nodes?
+  \item Do the results persist on physically grounded models from fluid mechanics, power networks, finance or interconnected infrastructure?
+\end{enumerate}
+
+A defensible publication would need these comparisons, stronger numerical verification and at least one non-synthetic scientific case study. The present archive provides a transparent baseline from which to pursue them.
+
+\section*{Archive status}
+\textbf{Status:} reproducible research prototype, version 0.1.0, dated 9 December 2026. The code, tests, raw numerical results, plots, environment description and checksums are included in the accompanying archive. No software license has been assigned; a license should be selected before public redistribution.
+
+\begin{thebibliography}{9}
+\bibitem{druskin2011}
+V. Druskin and V. Simoncini,
+\newblock Adaptive rational Krylov subspaces for large-scale dynamical systems,
+\newblock \emph{Systems \& Control Letters}, 60(8), 546--560, 2011.
+\newblock doi: \href{https://doi.org/10.1016/j.sysconle.2011.04.013}{10.1016/j.sysconle.2011.04.013}.
+
+\bibitem{roemer2021}
+U. R\"omer, M. Bollh\"ofer, H. Sreekumar, C. Blech and S. C. Langer,
+\newblock An adaptive sparse grid rational Arnoldi method for uncertainty quantification of dynamical systems in the frequency domain,
+\newblock \emph{International Journal for Numerical Methods in Engineering}, 122(20), 5487--5511, 2021.
+\newblock doi: \href{https://doi.org/10.1002/nme.6761}{10.1002/nme.6761}.
+
+\bibitem{buttari2026}
+A. Buttari, X. Liu, T. Mary and B. Vieubl\'e,
+\newblock Mixed precision strategies for preconditioned GMRES: a comprehensive analysis,
+\newblock \emph{IMA Journal of Numerical Analysis}, advance article, published 30 November 2026.
+\newblock doi: \href{https://doi.org/10.1093/imanum/drag071}{10.1093/imanum/drag071}.
+
+\bibitem{saad2003}
+Y. Saad,
+\newblock \emph{Iterative Methods for Sparse Linear Systems}, 2nd ed., SIAM, 2003.
+\end{thebibliography}
+
+\end{document}
