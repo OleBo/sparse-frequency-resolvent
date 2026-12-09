@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "Sparse Frequency-Dependent Resolvent Solver"
+authors:
+  - family-names: Bochmann
+    given-names: Olaf
+repository-code: "https://github.com/OleBo/sparse-frequency-resolvent"

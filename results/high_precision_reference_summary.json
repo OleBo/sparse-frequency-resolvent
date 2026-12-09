@@ -1,0 +1,13 @@
+{
+  "reference_dimension": 56,
+  "channels": 5,
+  "dps_low": 60,
+  "dps_high": 80,
+  "max_precision_agreement": 3.5820612489394626e-60,
+  "max_fp64_relative_error": 8.62222549007654e-15,
+  "mean_fp64_relative_error": 2.0782064664152415e-15,
+  "max_block_arnoldi_relative_error": 1.1017725133022213e-09,
+  "mean_block_arnoldi_relative_error": 2.554957706939486e-10,
+  "block_arnoldi_basis_matvecs": 40,
+  "note": "mpmath dense LU and small transfer-matrix SVD; reduced-size reference only, not a scalable computation."
+}

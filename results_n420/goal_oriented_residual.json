@@ -1,0 +1,12 @@
+{
+  "omega": 0.0,
+  "selected_basis_dimension": 112,
+  "block_residual_frobenius": 8.157844245324735e-05,
+  "goal_oriented_transfer_correction_norm": 7.940188465767337e-06,
+  "uncorrected_projected_gain": 0.6206710251294938,
+  "corrected_gain_from_residual_correction": 0.6206707872601264,
+  "gain_change_after_correction": 2.3786936742542508e-07,
+  "inequality_check_gain_change_leq_correction_norm": true,
+  "max_correction_solve_relative_residual": 1.9611313009132973e-10,
+  "note": "The correction norm ||C M(z)^(-1) F||_2 is an a-posteriori estimate of the transfer-operator error. The singular-value perturbation inequality bounds the gain change by this norm if the correction is exact; here the correction solves are numerically accurate but not formally interval-certified."
+}

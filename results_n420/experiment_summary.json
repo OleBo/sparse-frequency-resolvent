@@ -1,0 +1,103 @@
+{
+  "sparse_sweep": {
+    "configuration": {
+      "n": 420,
+      "channels": 8,
+      "nnz_A": 2505,
+      "frequencies": [
+        0.0,
+        0.4,
+        0.8,
+        1.2000000000000002,
+        1.6,
+        2.0,
+        2.4000000000000004,
+        2.8000000000000003,
+        3.2,
+        3.6,
+        4.0
+      ],
+      "inner_rtol": 2e-10,
+      "svd_tol": 2e-07,
+      "maxiter": 60,
+      "restart_or_m": 24,
+      "recycle_dim": 12,
+      "gain_target": 1e-06,
+      "tested_basis_dimensions": [
+        48,
+        64,
+        80,
+        96,
+        112,
+        128
+      ]
+    },
+    "runs": {
+      "independent_gmres": {
+        "wall_seconds": 1.4535447889999205,
+        "solves": 242,
+        "sparse_matvecs": 8437,
+        "krylov_steps": 7774,
+        "seconds": 1.428992563999259,
+        "max_relative_residual": 1.9980430565237532e-10,
+        "mean_relative_residual": 1.2227013862554484e-10
+      },
+      "recycled_gcrotmk": {
+        "wall_seconds": 0.9819944160000205,
+        "solves": 242,
+        "sparse_matvecs": 9229,
+        "krylov_steps": 13728,
+        "seconds": 0.956745455000032,
+        "max_relative_residual": 1.984647079239318e-10,
+        "mean_relative_residual": 1.107015907974158e-10
+      }
+    },
+    "frequency_shared_block_arnoldi": {
+      "wall_seconds_including_validation": 0.27361026000016864,
+      "projection_build_seconds": 0.05078499900002953,
+      "projection_frequency_evaluation_seconds": 0.005429808000144476,
+      "validation_and_correction_seconds": 0.21739545299999463,
+      "offline_basis_search_seconds_not_included": 0.12617738999995254,
+      "basis_dimension": 112,
+      "basis_sparse_matvecs": 112,
+      "residual_formation_sparse_matvecs": 88,
+      "validation_and_correction_sparse_matvecs": 1204,
+      "total_sparse_matvecs_including_validation": 1404,
+      "validation_solves": 30,
+      "validation_max_true_relative_residual": 1.9947697371530474e-10,
+      "gain_target": 1e-06,
+      "max_relative_gain_error_vs_gmres_baseline": 3.831875015768174e-07,
+      "meets_gain_target_vs_gmres_baseline": true
+    },
+    "goal_oriented": {
+      "omega": 0.0,
+      "selected_basis_dimension": 112,
+      "block_residual_frobenius": 8.157844245324735e-05,
+      "goal_oriented_transfer_correction_norm": 7.940188465767337e-06,
+      "uncorrected_projected_gain": 0.6206710251294938,
+      "corrected_gain_from_residual_correction": 0.6206707872601264,
+      "gain_change_after_correction": 2.3786936742542508e-07,
+      "inequality_check_gain_change_leq_correction_norm": true,
+      "max_correction_solve_relative_residual": 1.9611313009132973e-10,
+      "note": "The correction norm ||C M(z)^(-1) F||_2 is an a-posteriori estimate of the transfer-operator error. The singular-value perturbation inequality bounds the gain change by this norm if the correction is exact; here the correction solves are numerically accurate but not formally interval-certified."
+    },
+    "gain_comparison": {
+      "gcrotmk_max_relative_difference_vs_gmres": 2.0764321602564368e-11,
+      "block_arnoldi_max_relative_difference_vs_gmres": 3.831875015768174e-07,
+      "block_arnoldi_gain_target_met": true
+    }
+  },
+  "high_precision_reference": {
+    "reference_dimension": 56,
+    "channels": 5,
+    "dps_low": 60,
+    "dps_high": 80,
+    "max_precision_agreement": 3.5820612489394626e-60,
+    "max_fp64_relative_error": 8.62222549007654e-15,
+    "mean_fp64_relative_error": 2.0782064664152415e-15,
+    "max_block_arnoldi_relative_error": 1.1017725133022213e-09,
+    "mean_block_arnoldi_relative_error": 2.554957706939486e-10,
+    "block_arnoldi_basis_matvecs": 40,
+    "note": "mpmath dense LU and small transfer-matrix SVD; reduced-size reference only, not a scalable computation."
+  }
+}
