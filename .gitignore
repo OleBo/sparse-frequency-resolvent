@@ -1,4 +1,6 @@
 .venv/
+recomputed/
+.ds_store
 venv/
 __pycache__/
 .pytest_cache/

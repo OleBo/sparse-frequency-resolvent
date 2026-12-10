@@ -1,3 +1,5 @@
-Current adaptive-solver test suite:
-......                                                                   [100%]
-6 passed in 1.10s
+Test suite: python -m pytest -q
+Result: 24 passed
+Original adaptive resolvent tests: 11
+Verified lower-bound tests: 13
+Independent mpmath validation: 60/60 small complex anchor matrices passed (90 decimal digits); 12/12 non-Hermitian descriptor intervals passed at five high-precision frequency samples each (60 samples total).

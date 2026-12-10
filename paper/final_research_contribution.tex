@@ -257,7 +257,7 @@ Adaptive automatic precision, training + validation & 1.044 & 0.946--1.073 & 1.9
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.88\linewidth]{../results/figures/timing_matched_workload.png}
+\includegraphics[width=0.88\linewidth]{../data/results/figures/timing_matched_workload.png}
 \caption{Five-run timing comparison. Error bars show the minimum-to-maximum range.}
 \end{figure}
 
@@ -277,7 +277,7 @@ The calculated conditional bounds covered the observed gain differences at all v
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.88\linewidth]{../results/figures/validation_gain_comparison.png}
+\includegraphics[width=0.88\linewidth]{../data/results/figures/validation_gain_comparison.png}
 \caption{Leading transfer gain across the validation frequency grid. The reduced-model curves are visually indistinguishable from the independent FP64 reference at this scale.}
 \end{figure}
 
@@ -287,7 +287,7 @@ The basis grows from the three-dimensional input space to dimension 42. At each 
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.88\linewidth]{../results/figures/adaptive_convergence.png}
+\includegraphics[width=0.88\linewidth]{../data/results/figures/adaptive_convergence.png}
 \caption{Maximum relative transfer-error bound during online basis enrichment on the validation grid. The dashed line marks the prescribed $10^{-6}$ target.}
 \end{figure}
 
@@ -303,7 +303,7 @@ The automatic policy selected mixed precision for the well-conditioned synthetic
 
 The archived test suite contains 11 passing tests. It checks the matrix-free adjoint identity, the lower-bound calculation against small dense singular-value references, mixed-precision residual refinement, the residual-correction transfer bound on small cases, and the automatic precision-selection/fallback behaviour.
 
-The canonical 5,000-state run is recorded in `results/n5000/research\_summary.json`. The five-run matched-workload timing data are in `results/n5000/timing\_matched\_workload.json`; the earlier validation-only timing comparison is retained as `timing\_repetitions.json` for provenance. CSV files contain frequency-level gains, per-iteration enrichment history and the high-precision reference values.
+The canonical 5,000-state run is recorded in `/data/results/n5000/research\_summary.json`. The five-run matched-workload timing data are in `/data/results/n5000/timing\_matched\_workload.json`; the earlier validation-only timing comparison is retained as `timing\_repetitions.json` for provenance. CSV files contain frequency-level gains, per-iteration enrichment history and the high-precision reference values.
 
 The tests can be run with:
 \begin{verbatim}
@@ -316,7 +316,7 @@ The main run can be reproduced with:
 python src/run_final_experiment.py \\
   --n 5000 --channels 3 --damping 4 --coupling 3 \\
   --separation 30 --gain-tolerance 1e-6 \\
-  --solve-rtol 1e-11 --output results/n5000/recomputed
+  --solve-rtol 1e-11 --output data/results/n5000/recomputed
 python src/repeat_timing_benchmark_matched.py
 \end{verbatim}
 

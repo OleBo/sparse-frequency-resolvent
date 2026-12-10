@@ -1,0 +1,246 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{microtype}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single}
+\title{Verified Frequency-Dependent Lower Bounds for Sparse Resolvent Operators}
+\author{Olaf Bochmann\\\small Research module for the resolvent computation project}
+\date{9 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This note develops and verifies a sparse-matrix module for lower bounds on the smallest singular value of the frequency-shifted operator
+\[
+M(\omega)=i\omega E-A.
+\]
+Two complementary certificates are implemented. The first is based on an approximate left inverse and outward-rounded interval arithmetic at a selected anchor frequency, followed by a singular-value perturbation bound over a complete frequency interval. The second uses a verified Gershgorin lower bound for the Hermitian part and, when the descriptor matrix $E$ is exactly Hermitian, gives a lower bound valid for every real frequency. The note proves both results, describes the implementation's rounding model, reports tests and independent high-precision spot checks, and states the limits of the current method. The implementation is a transparent approximate-inverse verifier; it does not implement Rump's more elaborate sparse factor-splitting algorithm.
+\end{abstract}
+
+\section{Problem and notation}
+Let $A,E\in\mathbb C^{n\times n}$ be sparse matrices and consider the descriptor-form frequency-shifted operator
+\begin{equation}
+  M(\omega)=i\omega E-A,\qquad \omega\in\mathbb R.
+  \label{eq:shift}
+\end{equation}
+The aim is to establish a mathematically valid positive lower bound
+\begin{equation}
+  0<\beta(\omega)\leq \sigma_{\min}(M(\omega)),
+\end{equation}
+without computing the full singular value decomposition. Such a bound yields
+\begin{equation}
+  \|M(\omega)^{-1}\|_2\leq \frac{1}{\beta(\omega)}
+\end{equation}
+and can be used in a-posteriori transfer-function error estimates.
+
+The input matrices are interpreted as the canonicalized sparse matrices whose entries are the stored IEEE-754 binary64 values. The supplied frequency and interval radius are interpreted as their exact binary64 values. The verification stage encloses the exact expression in~\eqref{eq:shift}; it does not trust the rounded shifted matrix used to generate a candidate preconditioner.
+
+\section{Certificate I: an approximate left inverse}
+\subsection{Theorem}
+Let $M,X\in\mathbb C^{n\times n}$ and define the left residual
+\begin{equation}
+  R=I-XM.
+\end{equation}
+Suppose computable upper bounds $\eta,\mu$ satisfy
+\begin{equation}
+  \|R\|_2\leq\eta<1,
+  \qquad
+  \|X\|_2\leq\mu.
+  \label{eq:eta-mu}
+\end{equation}
+Then $M$ is nonsingular and
+\begin{equation}
+  \boxed{\sigma_{\min}(M)\geq\frac{1-\eta}{\mu}.}
+  \label{eq:beta-inverse}
+\end{equation}
+
+\subsection{Proof}
+Since $XM=I-R$ and $\|R\|_2<1$, the Neumann series
+\[
+  (XM)^{-1}=(I-R)^{-1}=\sum_{k=0}^{\infty}R^k
+\]
+converges. Hence $XM$ is nonsingular. For square matrices, nonsingularity of the product implies nonsingularity of both factors, so $M$ is nonsingular. Moreover,
+\[
+  M^{-1}=(XM)^{-1}X.
+\]
+Therefore
+\[
+  \|M^{-1}\|_2
+  \leq \|(I-R)^{-1}\|_2\,\|X\|_2
+  \leq \frac{\mu}{1-\eta}.
+\]
+Taking reciprocals gives~\eqref{eq:beta-inverse}. \hfill$\square$
+
+\subsection{Computable matrix-norm bounds}
+For every complex matrix $T$,
+\begin{equation}
+  \|T\|_2\leq\sqrt{\|T\|_1\,\|T\|_\infty}.
+  \label{eq:norm-1inf}
+\end{equation}
+The implementation encloses every entry of $R=I-XM$ as a complex rectangle. The real and imaginary interval endpoints are generated using decimal arithmetic with explicit downward and upward rounding. For an entry enclosure $r_{ij}\in [a,b]+i[c,d]$, its modulus is bounded above by
+\[
+  |r_{ij}|\leq\sqrt{\max(|a|,|b|)^2+\max(|c|,|d|)^2}.
+\]
+Outward-rounded row and column sums yield upper bounds for $\|R\|_\infty$ and $\|R\|_1$, respectively. Equation~\eqref{eq:norm-1inf} then gives $\eta$. The same procedure applied to the point matrix $X$ gives $\mu$.
+
+All elementary interval operations use directed rounding. Decimal square root is correctly rounded to nearest in Python's Decimal implementation, so the verifier takes the next representable Decimal number above the computed square root. The final numerator $1-\eta$ and division by $\mu$ are rounded downward. Thus the reported decimal string for $\beta$ is a lower endpoint, not a rounded display approximation.
+
+\paragraph{Candidate generation versus verification.}
+The approximate inverse $X$ may be generated using ordinary floating-point block-Jacobi inversion or supplied by the user. This computation is not trusted. The resulting binary64 entries of $X$ are treated as exact input values, and the interval verification independently encloses $I-XM$. If $\eta\geq1$, the procedure returns no positive certificate. Failure is inconclusive; it does not imply singularity.
+
+\section{Certificate II: extension over a frequency interval}
+Assume that at an anchor frequency $\omega_0$ the first certificate establishes
+\begin{equation}
+  \beta_0\leq \sigma_{\min}(M(\omega_0)),\qquad \beta_0>0.
+\end{equation}
+For any real $\omega$,
+\[
+  M(\omega)-M(\omega_0)=i(\omega-\omega_0)E.
+\]
+The singular values are Lipschitz continuous in the spectral norm, so
+\begin{align}
+  \sigma_{\min}(M(\omega))
+  &\geq \sigma_{\min}(M(\omega_0))
+       -\|M(\omega)-M(\omega_0)\|_2\\
+  &\geq \beta_0-|\omega-\omega_0|\,\|E\|_2.
+\end{align}
+Consequently, for the complete interval
+\[
+  I=[\omega_0-h,\omega_0+h],
+\]
+we have
+\begin{equation}
+  \boxed{\beta_I=\beta_0-h\,\overline{\|E\|_2}
+  \leq\sigma_{\min}(M(\omega))\quad\forall\omega\in I,}
+  \label{eq:interval-beta}
+\end{equation}
+provided the computed downward-rounded $\beta_I$ is positive. Here $\overline{\|E\|_2}$ is an outward-rounded upper bound obtained using~\eqref{eq:norm-1inf}. If $\beta_I\leq0$, the interval estimate is inconclusive and the interval can be subdivided or recentered.
+
+\section{Certificate III: a global bound from the Hermitian part}
+A stronger result is available under a structural assumption.
+
+\subsection{Theorem}
+Suppose $E=E^*$ and define
+\begin{equation}
+  K=-\frac{A+A^*}{2}.
+\end{equation}
+If a verified calculation establishes
+\begin{equation}
+  K\succeq\delta I,\qquad\delta>0,
+  \label{eq:coercive}
+\end{equation}
+then
+\begin{equation}
+  \boxed{\sigma_{\min}(i\omega E-A)\geq\delta
+  \quad\text{for every }\omega\in\mathbb R.}
+  \label{eq:global-beta}
+\end{equation}
+
+\subsection{Proof}
+Since $E=E^*$, the matrix $i\omega E$ is skew-Hermitian. Thus
+\[
+  \operatorname{Herm}(M(\omega))
+  =\frac{M(\omega)+M(\omega)^*}{2}
+  =-\frac{A+A^*}{2}=K.
+\]
+For any $x\in\mathbb C^n$,
+\[
+  \|M(\omega)x\|_2\|x\|_2
+  \geq |x^*M(\omega)x|
+  \geq \operatorname{Re}(x^*M(\omega)x)
+  =x^*Kx
+  \geq\delta\|x\|_2^2.
+\]
+For nonzero $x$, division by $\|x\|_2$ and minimization over unit vectors yields~\eqref{eq:global-beta}. \hfill$\square$
+
+\subsection{Verified Gershgorin lower bound}
+Because $K$ is Hermitian, Gershgorin's theorem implies
+\begin{equation}
+  \lambda_{\min}(K)\geq
+  \min_i\left(K_{ii}-\sum_{j\ne i}|K_{ij}|\right).
+\end{equation}
+The module forms interval enclosures of
+\[
+  K_{ij}=-\frac{A_{ij}+\overline{A_{ji}}}{2}
+\]
+using directed rounding, takes a lower endpoint for each diagonal and upper endpoints for off-diagonal moduli, and rounds each row lower bound downward. A positive minimum is therefore a verified $\delta$.
+
+The test $E=E^*$ is performed exactly on the canonicalized stored binary coefficients. The theorem does not require $E$ to be positive definite; Hermitian symmetry is sufficient because $i\omega E$ is skew-Hermitian.
+
+\section{Implementation and API}
+The module is \texttt{src/verified\_resolvent\_bounds.py}. Its public functions are:
+\begin{itemize}[leftmargin=2em]
+  \item \texttt{verify\_left\_inverse\_lower\_bound(M, X)}: generic sparse-matrix certificate;
+  \item \texttt{block\_jacobi\_inverse(M, block\_size)}: candidate approximate inverse generator;
+  \item \texttt{certify\_frequency\_interval(A, E, omega\_center, radius, X=None)}: anchor plus interval certificate;
+  \item \texttt{extend\_verified\_anchor\_bound(beta, E, radius)}: extends an independently verified anchor bound;
+  \item \texttt{certify\_frequency\_band(A, E, intervals)}: verifies a contiguous union of frequency intervals;
+  \item \texttt{certify\_all\_real\_frequencies\_from\_hermitian\_part(A, E)}: structural global certificate.
+\end{itemize}
+
+The sparse approximate inverse must be explicit. The product $XM$ can create fill-in, and the induced-norm enclosure can be conservative. For challenging systems, users may supply a better sparse approximate inverse. The current module does not construct an explicit inverse from an ILU factorization, nor does it implement the factor-splitting algorithm in Rump's work.
+
+\section{Numerical validation}
+\subsection{Unit tests}
+Thirteen tests pass. They cover complex-valued matrices, non-normal triangular matrices, rejection of an inadequate approximate inverse, near-singular diagonal matrices, frequency-interval extensions, exact interval coverage, complex descriptor matrices, the Hermitian-part global theorem, and externally supplied anchor certificates.
+
+\subsection{Independent high-precision checks}
+A deterministic validation script generated 60 dense complex matrices with dimensions from 2 through 7. For each matrix, an FP64 inverse candidate was verified using 110-digit outward-rounded Decimal arithmetic. The smallest singular value was independently calculated using 90-digit `mpmath` SVD. All 60 certified lower bounds were no larger than the corresponding high-precision singular values. The minimum ratio of the certified lower bound to the reference singular value was approximately $0.72078$. These checks are independent validation evidence; the proof remains the interval arithmetic and the theorems above. In a separate frequency-dependent validation, 12 randomly generated complex descriptor cases with generally non-Hermitian $E$ were each tested at five frequencies in their certified interval. All 60 high-precision singular-value evaluations exceeded the corresponding interval lower bound. These sampled checks validate the implementation on additional cases but do not replace the interval proof, which applies to every frequency in each certified interval.
+
+\subsection{5,000-state sparse chain}
+The sparse demonstration uses
+\[
+  A=-4I+3S,\qquad E=I,
+\]
+where $S$ is the first-superdiagonal shift. The matrix has 5,000 states and 9,999 nonzero entries. The global Hermitian-part certificate returns
+\[
+  \delta\approx 1,
+\]
+with the decimal lower endpoint slightly below one. This proves
+\[
+  \sigma_{\min}(i\omega I-A)\geq\delta
+  \quad\text{for every real }\omega.
+\]
+The anchor-based route separately certifies six overlapping intervals of radius $0.5$ centred at $-1,0,1,2,3,4$, covering $[-1.5,4.5]$. The resulting interval lower endpoints are summarized below.
+
+\begin{center}
+\begin{tabular}{@{}rrr@{}}
+\toprule
+Anchor $\omega_0$ & Radius $h$ & Certified $\beta_I$ \\
+\midrule
+$-1$ & $0.5$ & $0.6231056256$ \\
+$0$  & $0.5$ & $0.5000000000$ \\
+$1$  & $0.5$ & $0.6231056256$ \\
+$2$  & $0.5$ & $0.9721359550$ \\
+$3$  & $0.5$ & $1.4999999999$ \\
+$4$  & $0.5$ & $2.1568542494$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+For this dissipative example the global bound $\delta\approx1$ is stronger than some local interval bounds and remains valid beyond the tested band. The two approaches are retained because the structural Hermitian-part hypothesis does not hold for all descriptor systems, whereas the approximate-inverse certificate is more general.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.93\linewidth]{../data/results/figures/frequency\_interval\_certificates.png}
+  \caption{Frequency-dependent verified interval lower bounds (horizontal segments) and the all-frequency Hermitian-part bound (dashed line), compared with a double-precision singular-value reference curve for the 80-state chain. The SVD curve is a numerical diagnostic; only the lower bounds are certified.}
+  \label{fig:frequency-bounds}
+\end{figure}
+
+\section{Limitations and research implications}
+The present verifier is deliberately conservative and fails closed. Block-Jacobi candidates work well for diagonally dominant examples but may fail for strongly coupled non-normal matrices. The explicit approximate inverse and residual product can also create fill-in. The Hermitian-part route applies only when $E$ is exactly Hermitian and a positive Gershgorin margin can be established.
+
+The next work should compare this transparent certificate with verified sparse-system methods such as Rump's factor-splitting algorithm; develop sparse approximate inverses and scaling strategies; investigate non-Hermitian descriptor matrices; and connect interval lower bounds to goal-oriented transfer-gain enclosures and adaptive frequency subdivision. The current certificate module is a mathematical foundation for those studies, not yet a general-purpose verified sparse solver.
+
+\section*{Reference}
+S. M. Rump, ``Verified Error Bounds for Sparse Systems Part I: The Splitting of a Matrix into Two Factors,'' \emph{SIAM Journal on Matrix Analysis and Applications}, 47(4), 1739--1784, 2026. DOI: \href{https://doi.org/10.1137/25M1722573}{10.1137/25M1722573}.
+
+\end{document}

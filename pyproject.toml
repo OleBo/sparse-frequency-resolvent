@@ -3,12 +3,9 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "sparse-frequency-resolvent"
-version = "0.1.0"
-description = "Sparse frequency-dependent resolvent solver"
-readme = "README.md"
-license = "MIT"
-license-files = ["LICENSE"]
+name = "goal-oriented-adaptive-resolvent"
+version = "0.2.0"
+description = "Research prototype for sparse frequency-dependent input-output resolvent computation"
 requires-python = ">=3.10"
 dependencies = [
   "numpy>=1.26",
@@ -18,9 +15,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = [
-  "pytest>=8.0",
-]
+test = ["pytest>=8.0"]
 
 [project.scripts]
 sparse-frequency-resolvent = "sparse_frequency_resolvent.run_final_experiment:main"
@@ -33,6 +28,6 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "legacy"]
 testpaths = ["tests"]
 addopts = "-ra"

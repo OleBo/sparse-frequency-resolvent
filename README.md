@@ -1,7 +1,7 @@
 # Goal-Oriented Adaptive Resolvent Computation
 
-**Reproducible research prototype — version 0.1.0**
-**Author:** Olaf Bochmann
+**Reproducible research prototype — version 0.2.0**  
+**Author:** Olaf Bochmann  
 **Date:** 9 December 2026
 
 This repository contains a sparse, frequency-dependent solver prototype for
@@ -22,10 +22,18 @@ without explicitly forming the state-space resolvent. Its focus is the integrati
 - `src/sparse_frequency_resolvent/run_final_experiment.py` — full numerical study, direct FP64 reference, validation grids, small high-precision reference, and figures/CSV/JSON outputs.
 - `src/sparse_frequency_resolvent/repeat_timing_benchmark_matched.py` — five-run matched-workload timing comparison.
 - `src/sparse_frequency_resolvent/high_precision_reference.py` — `mpmath` reference calculation for a reduced-size problem.
-- `tests/` — 6 adaptive-solver tests.
-- `data/results/n5000/` — numerical results, raw timing records and CSV data for the 5,000-state experiment.
-- `data/results/figures/` — gain, enrichment and timing plots.
+- `src/sparse_frequency_resolvent/verified_resolvent_bounds.py` — new outward-rounded approximate-inverse and Hermitian-part certificates for frequency-dependent lower bounds.
+- `examples/verify_demo.py` — reproducible 5,000-state sparse frequency-bound example.
+- `examples/validate_with_mpmath.py` — independent 90-digit validation of 60 small complex matrices.
+- `examples/plot_frequency_certificates.py` — plot of certified intervals against a small dense SVD reference.
+- `data/frequency_bound_demo_n5000.json` — 80-digit verification output for the 5,000-state chain.
+- `data/mpmath_validation.json` — 60-matrix high-precision spot-check record.
+- `paper/verified_bounds/` — mathematical note (PDF and LaTeX) for the new verifier.
+- `tests/` — 24 automated tests (11 original solver tests and 13 verified-bound tests).
+- `data/n5000/` — numerical results, raw timing records and CSV data for the 5,000-state experiment.
+- `data/figures/` — gain, enrichment and timing plots.
 - `paper/final_research_contribution.pdf` and `.tex` — research report and editable source.
+- `legacy/` — selected files and metadata from the preceding independent/GCROT prototype, retained for provenance.
 - `ENVIRONMENT.md` — versions and compute environment for the recorded timing run.
 
 ## Main result
@@ -66,7 +74,7 @@ See `data/results/n5000/research_summary.json` and `data/results/n5000/timing_ma
 
 ## Mathematical error monitoring
 
-For an approximate state response `Xhat`, define
+For an approximate state response $\widehat X$, define
 
 $$
 F=B-(zI-A)\widehat X.
@@ -100,7 +108,7 @@ $$
 
 The code converts an absolute singular-value error bound $\epsilon$ to a bound relative to the unknown true gain using $\epsilon / (\widehat{\gamma} - \epsilon)$, provided $\epsilon < \widehat{\gamma}$.
 
-**Important:** these are exact-arithmetic inequalities conditional on a valid $\beta$. The current floating-point residuals and Gershgorin calculations are not interval-verified. Therefore the output is a conditional numerical bound, not a machine-verified certificate. If no positive lower bound is available, the correction quantity is reported as an estimator, not as a rigorous upper bound.
+**Important distinction:** the original adaptive sweep in `src/sparse_frequency_resolvent/adaptive_resolvent.py` still uses conditional floating-point residual/Gershgorin estimates; those are not machine-verified certificates. Version 0.2 adds a separate module, `src/sparse_frequency_resolvent/verified_resolvent_bounds.py`, which computes explicit outward-rounded lower bounds for the shifted smallest singular value. The new module's guarantees and limitations are documented in `paper/verified_bounds/frequency_dependent_lower_bounds.pdf`. Do not conflate the original solver's conditional estimates with the new module's verified certificates.
 
 The dual-weighted scalar is also reported as a directional diagnostic. It is not a bound on the full transfer-operator norm and is not the current stopping criterion; the stopping criterion uses the output-oriented transfer norm estimate.
 
@@ -109,11 +117,11 @@ The dual-weighted scalar is also reported as a directional diagnostic. It is not
 Python 3.10 or later is required.
 
 ```bash
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[test]"
 python -m pytest -q tests
 ```
 
-The current test record is **6 passed**.
+The current test record is **24 passed** (11 original solver tests and 13 verified-bound tests).
 
 ## Reproduce the main experiment
 
@@ -143,9 +151,10 @@ The following prior work is directly relevant to the components used here:
 - Druskin and Simoncini, *Adaptive rational Krylov subspaces for large-scale dynamical systems*, 2011, [DOI 10.1016/j.sysconle.2011.04.013](https://doi.org/10.1016/j.sysconle.2011.04.013).
 - Römer et al., *An adaptive sparse grid rational Arnoldi method for uncertainty quantification of dynamical systems in the frequency domain*, 2021, [DOI 10.1002/nme.6761](https://doi.org/10.1002/nme.6761).
 - Buttari, Liu, Mary and Vieublé, *Mixed precision strategies for preconditioned GMRES: a comprehensive analysis*, published 30 November 2026, [DOI 10.1093/imanum/drag071](https://doi.org/10.1093/imanum/drag071).
+- S. M. Rump, *Verified Error Bounds for Sparse Systems Part I: The Splitting of a Matrix into Two Factors*, SIAM Journal on Matrix Analysis and Applications, 47(4), 1739--1784, 2026, [DOI 10.1137/25M1722573](https://doi.org/10.1137/25M1722573). The current module does not implement Rump's factor-splitting algorithm; it provides an independently auditable approximate-inverse certificate and an adapter for external verified anchor bounds.
 
-These sources establish that adaptive Krylov reduction, dual error indicators in frequency sweeps and mixed-precision GMRES are active and established topics. This study makes no first-of-kind claim. A publication would require stronger comparison with established rational-Arnoldi/model-reduction implementations, verified error control, and validation on physically grounded models.
+These sources establish that adaptive Krylov reduction, dual error indicators in frequency sweeps and mixed-precision GMRES are active and established topics. The archive makes no first-of-kind claim. A publication would require stronger comparison with established rational-Arnoldi/model-reduction implementations, verified error control, and validation on physically grounded models.
 
-## License
+## License status
 
 This project is licensed under the [MIT License](LICENSE). Third-party dependencies remain subject to their own licenses.

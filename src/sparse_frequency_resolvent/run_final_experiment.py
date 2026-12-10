@@ -376,7 +376,7 @@ def parse_args():
     return p.parse_args()
 
 
-def main():
+def main() -> None:
     run(parse_args())
 
 

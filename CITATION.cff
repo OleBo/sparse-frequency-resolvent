@@ -1,19 +1,20 @@
 cff-version: 1.2.0
 message: "If you use this software or reproduce its experiments, please cite this research prototype."
-title: "Goal-Oriented Adaptive Resolvent Computation: A Reproducible Sparse Frequency-Sweep Study"
+title: "Goal-Oriented Adaptive Resolvent Computation: Sparse Frequency Sweeps with Verified Lower Bounds"
 type: software
 authors:
   - family-names: Bochmann
     given-names: Olaf
-version: 0.1.0
+version: 0.2.0
 date-released: 2026-12-09
 abstract: >-
   A Python research prototype for matrix-free frequency-dependent resolvent
   transfer analysis of sparse non-normal systems. The implementation combines
   block-Galerkin reduction, online residual-correction enrichment, conditional
-  output-oriented transfer-error bounds, complex64 iterative refinement with
-  complex128 residual checks, and reproducible benchmark studies. Algorithmic
-  novelty has not been established.
+  output-oriented transfer-error bounds, mixed-precision iterative refinement,
+  and a separate outward-rounded module for verified frequency-dependent lower
+  bounds on shifted smallest singular values. Algorithmic novelty has not been
+  established.
 keywords:
   - resolvent analysis
   - non-normal systems
@@ -21,4 +22,7 @@ keywords:
   - Krylov methods
   - model reduction
   - mixed precision
+  - verified computing
+  - interval arithmetic
+  - singular-value bounds
   - goal-oriented error estimation
